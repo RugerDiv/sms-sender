@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMS Sender Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <style>
+        :root {
+            --bg-light: #f0f4f8;
+            --bg-dark: #e2e8f0;
+            --card-bg: #ffffff;
+            --accent-primary: #00f5a0;
+            --accent-secondary: #4dc0b5;
+            --text-dark: #2d3748;
+            --text-muted: #718096;
+            --border-color: #cbd5e0;
+            --shadow-color: rgba(0,0,0,0.1);
+            --error-color: #ef4444;
+        }
+        html.dark {
+            --bg-light: #1a202c;
+            --bg-dark: #2d3748;
+            --card-bg: #2d3748;
+            --accent-primary: #00f5a0;
+            --accent-secondary: #4dc0b5;
+            --text-dark: #e2e8f0;
+            --text-muted: #a0aec0;
+            --border-color: #4a5568;
+            --shadow-color: rgba(0,0,0,0.4);
+            --error-color: #f87171;
+        }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--bg-light);
+            background-image: linear-gradient(160deg, var(--bg-dark) 0%, var(--bg-light) 100%);
+            color: var(--text-dark);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 1rem;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        .main-container {
+            width: 100%;
+            max-width: 420px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            text-align: center;
+        }
+        .header-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .header-section .icon-wrapper {
+            width: 80px;
+            height: 80px;
+            background-color: color-mix(in srgb, var(--accent-primary) 15%, transparent);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+        }
+        .main-card {
+            background-color: var(--card-bg);
+            border-radius: 1.5rem;
+            padding: 2rem;
+            width: 100%;
+            box-shadow: 0 15px 30px var(--shadow-color);
+            border: 1px solid var(--border-color);
+            transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .input-group {
+            text-align: left;
+            margin-bottom: 1.5rem;
+        }
+        .input-field, .select-field, .textarea-field {
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            color: var(--text-dark);
+            transition: all 0.3s ease;
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+        }
+        .input-field:focus, .select-field:focus, .textarea-field:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 30%, transparent);
+            outline: none;
+        }
+        .action-button {
+            background-image: linear-gradient(to right, var(--accent-primary), var(--accent-secondary));
+            color: white;
+            transition: all 0.2s ease-in-out;
+            border-radius: 0.75rem;
+            padding: 1rem 1.5rem;
+            font-size: 1.125rem;
+        }
+        .action-button:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px color-mix(in srgb, var(--accent-primary) 40%, transparent);
+        }
+        .action-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            background-image: none;
+            background-color: var(--text-muted);
+            box-shadow: none;
+        }
+        .modal-overlay {
+            background-color: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+            transition: background-color 0.3s ease, backdrop-filter 0.3s ease;
+        }
+        .modal-card {
+            background-color: var(--card-bg);
+            border-radius: 1.5rem;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 15px 30px var(--shadow-color);
+            transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            animation: spin 1s linear infinite;
+        }
+        .tab-button {
+            padding: 0.75rem 1.25rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            background-color: var(--bg-dark);
+            transition: all 0.2s ease;
+            cursor: pointer;
+            flex: 1;
+        }
+        .tab-button.active {
+            color: var(--text-dark);
+            background-color: var(--accent-primary);
+            box-shadow: 0 4px 10px color-mix(in srgb, var(--accent-primary) 30%, transparent);
+        }
+        .tab-button:hover:not(.active) {
+            background-color: color-mix(in srgb, var(--bg-dark) 80%, transparent);
+            color: var(--text-dark);
+        }
+        .history-item, .contact-item, .scheduled-item {
+            background-color: var(--bg-dark);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            text-align: left;
+        }
+        .history-item-header, .contact-item-header, .scheduled-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            color: var(--text-dark);
+        }
+        .history-item-body, .scheduled-item-body {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            word-break: break-word;
+        }
+        .item-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .item-action-button {
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.5rem;
+            font-size: 0.8rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        .item-action-button.use-btn {
+            background-color: var(--accent-primary);
+            color: white;
+        }
+        .item-action-button.use-btn:hover {
+            filter: brightness(1.1);
+        }
+        .item-action-button.delete-btn {
+            background-color: var(--error-color);
+            color: white;
+        }
+        .item-action-button.delete-btn:hover {
+            filter: brightness(1.1);
+        }
+        .item-action-button.cancel-btn {
+            background-color: #f97316;
+            color: white;
+        }
+        .item-action-button.cancel-btn:hover {
+            filter: brightness(1.1);
+        }
+        .status-success {
+            color: var(--accent-primary);
+        }
+        .status-failed {
+            color: var(--error-color);
+        }
+        .spam-link {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+        .spam-link:hover {
+            color: var(--accent-primary);
+        }
+        .char-limit-exceeded {
+            color: var(--error-color);
+            font-weight: 600;
+        }
+        .custom-alert-button {
+            background-color: var(--accent-primary);
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .custom-alert-button:hover {
+            filter: brightness(1.1);
+        }
+        .custom-confirm-button-cancel {
+            background-color: var(--text-muted);
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .custom-confirm-button-cancel:hover {
+            filter: brightness(1.1);
+        }
+    </style>
+</head>
+<body>
+    <div id="main-container" class="main-container hidden">
+        <header class="header-section">
+            <div class="flex justify-between items-center w-full max-w-xs mb-4">
+                <button id="theme-toggle" class="p-2 rounded-full bg-transparent hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                    <i data-lucide="sun" class="w-6 h-6 text-text-dark"></i>
+                </button>
+            </div>
+            <div class="icon-wrapper">
+                <i data-lucide="message-square-plus" class="w-10 h-10 text-accent-primary"></i>
+            </div>
+            <h1 class="text-3xl font-bold">SMS Sender Demo</h1>
+            <p role="status" id="sms-unavailable-notice" class="text-sm text-text-muted mt-2">SMS sending is unavailable in this static demo. Configure an authenticated backend to enable delivery.</p>
+            <div id="api-status" class="text-sm text-text-muted mt-2"></div>
+        </header>
+
+        <main id="main-card" class="main-card">
+            <div class="grid grid-cols-1 gap-4">
+                <div class="input-group">
+                    <label class="block text-sm font-semibold mb-2" for="phone-input">Recipient Number</label>
+                    <div class="relative">
+                        <i data-lucide="smartphone" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted"></i>
+                        <input type="tel" id="phone-input" maxlength="15" class="input-field w-full pl-10 pr-4 py-3" placeholder="Ph number lang  yah">
+                        <button id="open-contacts-modal-btn" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full bg-gray-200 dark:bg-gray-700 text-text-dark hover:bg-gray-300 dark:hover:bg-gray-600">
+                            <i data-lucide="users" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label class="block text-sm font-semibold mb-2" for="message-input">Message</label>
+                    <textarea id="message-input" rows="4" class="textarea-field w-full px-4 py-3 resize-none" placeholder="Your message here..."></textarea>
+                    <div class="text-right text-xs text-text-muted mt-1" id="message-char-count">0 / 160 characters</div>
+                </div>
+                <div class="input-group">
+                    <label class="block text-sm font-semibold mb-2" for="api-server">API Server</label>
+                    <select id="api-server" class="select-field w-full px-4 py-3 appearance-none" disabled>
+                        <option value="0">API 1</option>
+                        <option value="1">API 2</option>
+                        <option value="2">API 3</option>
+                        <option value="3">API 4</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2 mt-4">
+                <button id="send-button" class="action-button flex-1 font-bold" disabled>
+                    <i data-lucide="send" class="inline-block w-5 h-5 mr-2"></i>
+                    <span>SEND SMS</span>
+                </button>
+                <button id="schedule-sms-btn" class="action-button flex-1 font-bold" disabled>
+                    <i data-lucide="clock" class="inline-block w-5 h-5 mr-2"></i>
+                    <span>SCHEDULE SMS</span>
+                </button>
+            </div>
+            <button id="open-history-modal-btn" class="action-button w-full font-bold mt-4">
+                <i data-lucide="history" class="inline-block w-5 h-5 mr-2"></i>
+                <span>VIEW HISTORY(Pogi)</span>
+            </button>
+        </main>
+
+        <footer class="text-sm text-text-muted mt-4">
+            <p>&copy; 2025 Ruger</p>
+        </footer>
+    </div>
+
+    <div id="welcome-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-2xl p-8 text-left relative">
+            <button id="close-welcome-modal-btn" class="absolute top-4 right-4 text-text-muted hover:text-text-dark transition-colors">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <h2 class="text-3xl font-bold mb-6 text-center">Terms of Service</h2>
+            <div class="text-sm text-text-muted space-y-4 max-h-[60vh] overflow-y-auto pr-4">
+                <p>Please read these terms of service carefully before using the Free SMS Sender application ("Service") Developed by Ruger.</p>
+                
+                <div>
+                    <h3 class="font-bold text-lg text-text-dark mb-2">1. Proper Usage</h3>
+                    <p>This Service is provided strictly for <strong>educational and demonstration purposes only</strong>. It is designed to showcase asynchronous API handling and the potential vulnerabilities in certain systems. It is <strong>not intended for any malicious, harmful, or illegal use.</strong></p>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-lg text-text-dark mb-2">2. Prohibited Activities</h3>
+                    <p>By using this Service, you explicitly agree that you will not use it to:</p>
+                    <ul class="list-disc list-inside pl-4 mt-2 space-y-1">
+                        <li>Harass, threaten, stalk, or otherwise disrupt any individual, group, or system.</li>
+                        <li>Send unsolicited messages (spam) for any commercial or personal purpose.</li>
+                        <li>Engage in any activity that is illegal or unethical under applicable laws.</li>
+                        <li>Attempt to disrupt or overload the Service itself or the third-party APIs it utilizes.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-lg text-text-dark mb-2">3. Disclaimer of Liability</h3>
+                    <p>The developer, assumes <strong>no liability</strong> for any misuse of this Service. You, the user, are <strong>solely responsible and liable</strong> for all your actions while using this application. Any consequences, damages, or legal actions resulting from your use of this Service are your own responsibility.</p>
+                </div>
+
+                 <div>
+                    <h3 class="font-bold text-lg text-text-dark mb-2">4. Acceptance of Terms</h3>
+                    <p>By clicking the "Agree & Continue" button, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. If you do not agree with these terms, you must click the "X" button to close this window and cease all use of the Service immediately.</p>
+                </div>
+            </div>
+            <button id="agree-button" class="action-button w-full font-bold p-3 mt-6">Agree & Continue</button>
+        </div>
+    </div>
+
+    <div id="progress-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-md p-8 text-center space-y-6">
+            <div class="w-20 h-20 text-accent-primary mx-auto">
+                <i data-lucide="loader" class="w-full h-full spinner"></i>
+            </div>
+            <h2 class="text-2xl font-bold">SMS sending unavailable</h2>
+            <p class="text-text-muted">This static demo does not deliver messages.</p>
+        </div>
+    </div>
+
+    <div id="complete-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-md p-8 text-center space-y-4">
+            <div id="result-icon" class="w-20 h-20 rounded-full flex items-center justify-center mx-auto">
+                <i data-lucide="check-circle" class="w-12 h-12"></i>
+            </div>
+            <h2 id="result-title" class="text-3xl font-bold">SMS sending unavailable</h2>
+            <p id="result-message" class="text-text-muted">This static demo does not deliver messages.</p>
+            <button id="restart-button" class="action-button w-full font-bold">Close</button>
+        </div>
+    </div>
+
+    <div id="history-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-xl p-8 text-left relative">
+            <button id="close-history-modal-btn" class="absolute top-4 right-4 text-text-muted hover:text-text-dark transition-colors">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <h2 class="text-2xl font-bold mb-6 text-center">Message History</h2>
+            <div id="history-list" class="max-h-[60vh] overflow-y-auto pr-4">
+                <p class="text-text-muted text-center">No messages sent yet.</p>
+            </div>
+            <button id="clear-history-btn" class="action-button w-full font-bold mt-6 bg-red-500 hover:bg-red-600">Clear History</button>
+        </div>
+    </div>
+
+    <div id="contacts-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-xl p-8 text-left relative">
+            <button id="close-contacts-modal-btn" class="absolute top-4 right-4 text-text-muted hover:text-text-dark transition-colors">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <h2 class="text-2xl font-bold mb-6 text-center">My Contacts</h2>
+            <div class="input-group">
+                <label class="block text-sm font-semibold mb-2" for="contact-name-input">Contact Name</label>
+                <input type="text" id="contact-name-input" class="input-field w-full" placeholder="e.g., Mom, Best Friend">
+            </div>
+            <div class="input-group">
+                <label class="block text-sm font-semibold mb-2" for="contact-number-input">Phone Number</label>
+                <input type="tel" id="contact-number-input" maxlength="15" class="input-field w-full" placeholder="09XXXXXXXXX">
+            </div>
+            <button id="add-contact-btn" class="action-button w-full font-bold p-3 mb-6">Add Contact</button>
+            <div id="contacts-list" class="max-h-[40vh] overflow-y-auto pr-4">
+                <p class="text-text-muted text-center">No contacts saved yet.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="schedule-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-xl p-8 text-left relative">
+            <button id="close-schedule-modal-btn" class="absolute top-4 right-4 text-text-muted hover:text-text-dark transition-colors">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <h2 class="text-2xl font-bold mb-6 text-center">Schedule SMS</h2>
+            <div class="input-group">
+                <label class="block text-sm font-semibold mb-2" for="schedule-phone-input">Recipient Number</label>
+                <input type="tel" id="schedule-phone-input" maxlength="15" class="input-field w-full" placeholder="09XXXXXXXXX">
+            </div>
+            <div class="input-group">
+                <label class="block text-sm font-semibold mb-2" for="schedule-message-input">Message</label>
+                <textarea id="schedule-message-input" rows="4" class="textarea-field w-full resize-none" placeholder="Your message here..."></textarea>
+            </div>
+            <div class="input-group">
+                <label class="block text-sm font-semibold mb-2" for="schedule-api-server">API Server</label>
+                <select id="schedule-api-server" class="select-field w-full appearance-none">
+                    <option value="0">API 1</option>
+                    <option value="1">API 2</option>
+                    <option value="2">API 3</option>
+                    <option value="3">API 4</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label class="block text-sm font-semibold mb-2" for="schedule-datetime-input">Schedule Date & Time</label>
+                <input type="datetime-local" id="schedule-datetime-input" class="input-field w-full">
+            </div>
+            <button id="confirm-schedule-btn" class="action-button w-full font-bold p-3 mb-4" disabled>Confirm Schedule</button>
+            <p class="text-text-muted text-sm text-center mb-4">Scheduling is unavailable in this static demo.</p>
+            <h3 class="text-xl font-bold mb-4 text-center">Pending Scheduled Messages</h3>
+            <div id="scheduled-list" class="max-h-[20vh] overflow-y-auto pr-4">
+                <p class="text-text-muted text-center">No scheduled messages.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="custom-alert-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-sm p-8 text-center space-y-4 relative">
+            <h3 id="custom-alert-title" class="text-xl font-bold">Alert</h3>
+            <p id="custom-alert-message" class="text-text-muted"></p>
+            <button id="custom-alert-ok-btn" class="custom-alert-button w-full">OK</button>
+        </div>
+    </div>
+
+    <div id="custom-confirm-modal" class="fixed inset-0 modal-overlay z-50 hidden items-center justify-center p-4">
+        <div class="modal-card w-full max-w-sm p-8 text-center space-y-4 relative">
+            <h3 id="custom-confirm-title" class="text-xl font-bold">Confirm</h3>
+            <p id="custom-confirm-message" class="text-text-muted"></p>
+            <div class="flex justify-center space-x-4">
+                <button id="custom-confirm-cancel-btn" class="custom-confirm-button-cancel flex-1">Cancel</button>
+                <button id="custom-confirm-ok-btn" class="custom-alert-button flex-1">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const DOMElements = {
+                html: document.documentElement,
+                mainContainer: document.getElementById('main-container'),
+                phoneInput: document.getElementById('phone-input'),
+                messageInput: document.getElementById('message-input'),
+                messageCharCount: document.getElementById('message-char-count'),
+                apiServerSelect: document.getElementById('api-server'),
+                sendButton: document.getElementById('send-button'),
+                apiStatus: document.getElementById('api-status'),
+                themeToggle: document.getElementById('theme-toggle'),
+                welcomeModal: document.getElementById('welcome-modal'),
+                agreeButton: document.getElementById('agree-button'),
+                closeWelcomeModalBtn: document.getElementById('close-welcome-modal-btn'),
+                progressModal: document.getElementById('progress-modal'),
+                completeModal: document.getElementById('complete-modal'),
+                resultIcon: document.getElementById('result-icon'),
+                resultTitle: document.getElementById('result-title'),
+                resultMessage: document.getElementById('result-message'),
+                restartButton: document.getElementById('restart-button'),
+                openHistoryModalBtn: document.getElementById('open-history-modal-btn'),
+                historyModal: document.getElementById('history-modal'),
+                closeHistoryModalBtn: document.getElementById('close-history-modal-btn'),
+                historyList: document.getElementById('history-list'),
+                clearHistoryBtn: document.getElementById('clear-history-btn'),
+                openContactsModalBtn: document.getElementById('open-contacts-modal-btn'),
+                contactsModal: document.getElementById('contacts-modal'),
+                closeContactsModalBtn: document.getElementById('close-contacts-modal-btn'),
+                contactNameInput: document.getElementById('contact-name-input'),
+                contactNumberInput: document.getElementById('contact-number-input'),
+                addContactBtn: document.getElementById('add-contact-btn'),
+                contactsList: document.getElementById('contacts-list'),
+                scheduleSmsBtn: document.getElementById('schedule-sms-btn'),
+                scheduleModal: document.getElementById('schedule-modal'),
+                closeScheduleModalBtn: document.getElementById('close-schedule-modal-btn'),
+                schedulePhoneInput: document.getElementById('schedule-phone-input'),
+                scheduleMessageInput: document.getElementById('schedule-message-input'),
+                scheduleApiServer: document.getElementById('schedule-api-server'),
+                scheduleDatetimeInput: document.getElementById('schedule-datetime-input'),
+                confirmScheduleBtn: document.getElementById('confirm-schedule-btn'),
+                scheduledList: document.getElementById('scheduled-list'),
+                customAlertModal: document.getElementById('custom-alert-modal'),
+                customAlertTitle: document.getElementById('custom-alert-title'),
+                customAlertMessage: document.getElementById('custom-alert-message'),
+                customAlertOkBtn: document.getElementById('custom-alert-ok-btn'),
+                customConfirmModal: document.getElementById('custom-confirm-modal'),
+                customConfirmTitle: document.getElementById('custom-confirm-title'),
+                customConfirmMessage: document.getElementById('custom-confirm-message'),
+                customConfirmOkBtn: document.getElementById('custom-confirm-ok-btn'),
+                customConfirmCancelBtn: document.getElementById('custom-confirm-cancel-btn'),
+            };
+            
+            const API_CHAR_LIMITS = [160, 200, 250, 300];
+            const SMS_UNAVAILABLE_NOTICE = 'SMS sending is unavailable in this static demo. Configure an authenticated backend to enable delivery.';
+            const COOLDOWN_PERIOD = 60 * 1000;
+
+            let AppState = {
+                isSending: false,
+                selectedApiIndex: 0,
+                apiCooldowns: [],
+                cooldownIntervalId: null,
+                termsAgreed: false,
+                theme: 'light',
+                history: [],
+                contacts: [],
+                scheduledMessages: [],
+                scheduleCheckIntervalId: null,
+            };
+
+            const sounds = {
+                click: new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 2, envelope: { attack: 0.001, decay: 0.1, sustain: 0 }, volume: -15 }).toDestination(),
+                send: new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }, volume: -10 }).toDestination(),
+                success: new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.1 }, volume: -10 }).toDestination(),
+                error: new Tone.Synth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0 }, volume: -15 }).toDestination(),
+            };
+            
+            function showAlert(message, title = 'Alert') {
+                DOMElements.customAlertTitle.textContent = title;
+                DOMElements.customAlertMessage.textContent = message;
+                openModal(DOMElements.customAlertModal);
+            }
+
+            function showConfirm(message, onConfirmCallback, title = 'Confirm') {
+                DOMElements.customConfirmTitle.textContent = title;
+                DOMElements.customConfirmMessage.textContent = message;
+                openModal(DOMElements.customConfirmModal);
+
+                const handleConfirm = () => {
+                    onConfirmCallback();
+                    DOMElements.customConfirmOkBtn.removeEventListener('click', handleConfirm);
+                    DOMElements.customConfirmCancelBtn.removeEventListener('click', handleCancel);
+                    closeModal(DOMElements.customConfirmModal);
+                };
+
+                const handleCancel = () => {
+                    DOMElements.customConfirmOkBtn.removeEventListener('click', handleConfirm);
+                    DOMElements.customConfirmCancelBtn.removeEventListener('click', handleCancel);
+                    closeModal(DOMElements.customConfirmModal);
+                };
+
+                DOMElements.customConfirmOkBtn.addEventListener('click', handleConfirm);
+                DOMElements.customConfirmCancelBtn.addEventListener('click', handleCancel);
+            }
+
+            function loadAppState() {
+                const savedState = localStorage.getItem('freeSmsSenderStateV2');
+                if (savedState) {
+                    const parsedState = JSON.parse(savedState);
+                    AppState.apiCooldowns = parsedState.apiCooldowns || API_CHAR_LIMITS.map(() => 0);
+                    AppState.termsAgreed = parsedState.termsAgreed || false;
+                    AppState.theme = parsedState.theme || 'light';
+                    AppState.history = parsedState.history || [];
+                    AppState.contacts = parsedState.contacts || [];
+                    AppState.scheduledMessages = parsedState.scheduledMessages || [];
+                } else {
+                    AppState.apiCooldowns = API_CHAR_LIMITS.map(() => 0);
+                }
+            }
+
+            function saveAppState() {
+                localStorage.setItem('freeSmsSenderStateV2', JSON.stringify({
+                    apiCooldowns: AppState.apiCooldowns,
+                    termsAgreed: AppState.termsAgreed,
+                    theme: AppState.theme,
+                    history: AppState.history,
+                    contacts: AppState.contacts,
+                    scheduledMessages: AppState.scheduledMessages,
+                }));
+            }
+
+            function applyTheme(theme) {
+                AppState.theme = theme;
+                if (theme === 'dark') {
+                    DOMElements.html.classList.add('dark');
+                    DOMElements.themeToggle.querySelector('i').setAttribute('data-lucide', 'moon');
+                } else {
+                    DOMElements.html.classList.remove('dark');
+                    DOMElements.themeToggle.querySelector('i').setAttribute('data-lucide', 'sun');
+                }
+                lucide.createIcons({nodes: [DOMElements.themeToggle.querySelector('i')]});
+                saveAppState();
+            }
+
+            function normalizePhoneNumber(number) {
+                let cleanedNumber = number.replace(/\s|\+|-/g, '');
+                if (cleanedNumber.startsWith('63') && cleanedNumber.length >= 12) {
+                    cleanedNumber = '0' + cleanedNumber.substring(2);
+                }
+                if (cleanedNumber.startsWith('9') && cleanedNumber.length === 10) {
+                    cleanedNumber = '0' + cleanedNumber;
+                }
+                return cleanedNumber;
+            }
+
+            function validatePhoneNumber(number) {
+                const normalized = normalizePhoneNumber(number);
+                return normalized.length === 11 && normalized.startsWith('09');
+            }
+
+            function startCooldown(apiIndex) {
+                AppState.apiCooldowns[apiIndex] = Date.now() + COOLDOWN_PERIOD;
+                saveAppState();
+                updateCooldownUI();
+            }
+
+            function isOnCooldown(apiIndex) {
+                return AppState.apiCooldowns[apiIndex] > Date.now();
+            }
+            function updateCooldownUI() {
+                DOMElements.sendButton.disabled = true;
+                DOMElements.scheduleSmsBtn.disabled = true;
+                DOMElements.apiStatus.textContent = 'Delivery unavailable';
+            }
+
+            function updateMessageCharCount() {
+                const currentLimit = API_CHAR_LIMITS[AppState.selectedApiIndex];
+                const charCount = DOMElements.messageInput.value.length;
+                DOMElements.messageCharCount.textContent = `${charCount} / ${currentLimit} characters`;
+
+                if (charCount > currentLimit) {
+                    DOMElements.messageCharCount.classList.add('char-limit-exceeded');
+                    DOMElements.messageInput.value = DOMElements.messageInput.value.substring(0, currentLimit);
+                } else {
+                    DOMElements.messageCharCount.classList.remove('char-limit-exceeded');
+                }
+            }
+            function addMessageToHistory(number, message, status, apiIndex) {
+                AppState.history.unshift({
+                    id: crypto.randomUUID(),
+                    number: number,
+                    message: message,
+                    timestamp: Date.now(),
+                    status: status,
+                    apiIndex: apiIndex,
+                });
+                saveAppState();
+                renderHistory();
+            }
+
+            function renderHistory() {
+                DOMElements.historyList.innerHTML = '';
+                if (AppState.history.length === 0) {
+                    DOMElements.historyList.innerHTML = '<p class="text-text-muted text-center">No messages sent yet.</p>';
+                    return;
+                }
+                AppState.history.forEach(item => {
+                    const statusClass = item.status === 'sent' ? 'status-success' : 'status-failed';
+                    const statusText = item.status === 'sent' ? 'Sent' : 'Failed';
+                    const date = new Date(item.timestamp).toLocaleString();
+                    const historyItem = document.createElement('div');
+                    historyItem.className = 'history-item';
+                    historyItem.innerHTML = `
+                        <div class="history-item-header">
+                            <span>${item.number} (API ${item.apiIndex + 1})</span>
+                            <span class="${statusClass}">${statusText}</span>
+                        </div>
+                        <div class="history-item-body">${item.message}</div>
+                        <div class="text-xs text-text-muted">${date}</div>
+                    `;
+                    DOMElements.historyList.appendChild(historyItem);
+                });
+            }
+
+            function clearHistory() {
+                showConfirm('Are you sure you want to clear all message history?', () => {
+                    AppState.history = [];
+                    saveAppState();
+                    renderHistory();
+                });
+            }
+
+            function addContact() {
+                const name = DOMElements.contactNameInput.value.trim();
+                const number = DOMElements.contactNumberInput.value.trim();
+                const normalizedNumber = normalizePhoneNumber(number);
+
+                if (name === '' || number === '') {
+                    showAlert('Please enter both contact name and phone number.');
+                    return;
+                }
+                if (!validatePhoneNumber(number)) {
+                    showAlert('Please enter a valid 11-digit Philippine phone number for the contact.');
+                    return;
+                }
+                if (AppState.contacts.some(c => c.name === name || c.number === normalizedNumber)) {
+                    showAlert('Contact with this name or number already exists.');
+                    return;
+                }
+
+                AppState.contacts.push({ id: crypto.randomUUID(), name: name, number: normalizedNumber });
+                saveAppState();
+                renderContacts();
+                DOMElements.contactNameInput.value = '';
+                DOMElements.contactNumberInput.value = '';
+            }
+
+            function renderContacts() {
+                DOMElements.contactsList.innerHTML = '';
+                if (AppState.contacts.length === 0) {
+                    DOMElements.contactsList.innerHTML = '<p class="text-text-muted text-center">No contacts saved yet.</p>';
+                    return;
+                }
+                AppState.contacts.forEach(contact => {
+                    const contactItem = document.createElement('div');
+                    contactItem.className = 'contact-item';
+                    contactItem.innerHTML = `
+                        <div class="contact-item-header">
+                            <span>${contact.name}</span>
+                            <span>${contact.number}</span>
+                        </div>
+                        <div class="item-actions">
+                            <button class="item-action-button use-btn" data-id="${contact.id}" data-action="use">Use</button>
+                            <button class="item-action-button delete-btn" data-id="${contact.id}" data-action="delete">Delete</button>
+                        </div>
+                    `;
+                    DOMElements.contactsList.appendChild(contactItem);
+                });
+            }
+
+            function handleContactAction(event) {
+                const button = event.target.closest('button');
+                if (!button) return;
+                const id = button.dataset.id;
+                const action = button.dataset.action;
+                const contact = AppState.contacts.find(c => c.id === id);
+
+                if (!contact) return;
+
+                if (action === 'use') {
+                    DOMElements.phoneInput.value = contact.number;
+                    closeModal(DOMElements.contactsModal);
+                } else if (action === 'delete') {
+                    showConfirm(`Are you sure you want to delete ${contact.name}?`, () => {
+                        AppState.contacts = AppState.contacts.filter(c => c.id !== id);
+                        saveAppState();
+                        renderContacts();
+                    });
+                }
+            }
+            function renderScheduledMessages() {
+                DOMElements.scheduledList.innerHTML = '';
+                if (AppState.scheduledMessages.length === 0) {
+                    DOMElements.scheduledList.innerHTML = '<p class="text-text-muted text-center">No scheduled messages.</p>';
+                    return;
+                }
+                AppState.scheduledMessages.sort((a, b) => a.scheduleTime - b.scheduleTime);
+                AppState.scheduledMessages.forEach(item => {
+                    const date = new Date(item.scheduleTime).toLocaleString();
+                    const scheduledItem = document.createElement('div');
+                    scheduledItem.className = 'scheduled-item';
+                    scheduledItem.innerHTML = `
+                        <div class="scheduled-item-header">
+                            <span>${item.number} (API ${item.apiIndex + 1})</span>
+                            <button class="item-action-button cancel-btn" data-id="${item.id}" data-action="cancel">Cancel</button>
+                        </div>
+                        <div class="scheduled-item-body">${item.message}</div>
+                        <div class="text-xs text-text-muted">Scheduled: ${date}</div>
+                    `;
+                    DOMElements.scheduledList.appendChild(scheduledItem);
+                });
+            }
+
+            function removeScheduledMessage(id) {
+                AppState.scheduledMessages = AppState.scheduledMessages.filter(msg => msg.id !== id);
+                saveAppState();
+                renderScheduledMessages();
+            }
+
+            function handleScheduledMessageAction(event) {
+                const button = event.target.closest('button');
+                if (!button) return;
+                const id = button.dataset.id;
+                const action = button.dataset.action;
+                const message = AppState.scheduledMessages.find(msg => msg.id === id);
+
+                if (!message) return;
+
+                if (action === 'cancel') {
+                    showConfirm(`Are you sure you want to cancel the scheduled message to ${message.number}?`, () => {
+                        removeScheduledMessage(id);
+                    });
+                }
+            }
+            function openModal(modalElement) {
+                modalElement.classList.remove('hidden');
+                modalElement.classList.add('flex');
+            }
+
+            function closeModal(modalElement) {
+                modalElement.classList.add('hidden');
+                modalElement.classList.remove('flex');
+            }
+
+            function setupEventListeners() {
+                DOMElements.sendButton.addEventListener('click', () => showAlert(SMS_UNAVAILABLE_NOTICE, 'Unavailable'));
+
+                DOMElements.apiServerSelect.addEventListener('change', (e) => {
+                    AppState.selectedApiIndex = parseInt(e.target.value);
+                    DOMElements.messageInput.maxLength = API_CHAR_LIMITS[AppState.selectedApiIndex];
+                    updateMessageCharCount();
+                    sounds.click.triggerAttackRelease(`C${AppState.selectedApiIndex + 2}`, '32n');
+                    updateCooldownUI();
+                });
+
+                DOMElements.messageInput.addEventListener('input', updateMessageCharCount);
+                
+                DOMElements.agreeButton.addEventListener('click', async () => {
+                    if (Tone.context.state !== 'running') await Tone.start();
+                    sounds.click.triggerAttackRelease("C3", "8n");
+                    AppState.termsAgreed = true;
+                    saveAppState();
+                    closeModal(DOMElements.welcomeModal);
+                    DOMElements.mainContainer.classList.remove('hidden');
+                    updateCooldownUI();
+                });
+                
+                DOMElements.closeWelcomeModalBtn.addEventListener('click', () => {
+                    window.location.href = 'about:blank';
+                });
+
+                DOMElements.restartButton.addEventListener('click', () => {
+                    sounds.click.triggerAttackRelease("C2", "8n");
+                    closeModal(DOMElements.completeModal);
+                    DOMElements.phoneInput.value = '';
+                    DOMElements.messageInput.value = '';
+                    updateMessageCharCount();
+                    updateCooldownUI();
+                });
+
+                DOMElements.openHistoryModalBtn.addEventListener('click', () => {
+                    sounds.click.triggerAttackRelease("C4", "8n");
+                    renderHistory();
+                    openModal(DOMElements.historyModal);
+                });
+                DOMElements.closeHistoryModalBtn.addEventListener('click', () => closeModal(DOMElements.historyModal));
+                DOMElements.clearHistoryBtn.addEventListener('click', clearHistory);
+
+                DOMElements.openContactsModalBtn.addEventListener('click', () => {
+                    sounds.click.triggerAttackRelease("C4", "8n");
+                    renderContacts();
+                    openModal(DOMElements.contactsModal);
+                });
+                DOMElements.closeContactsModalBtn.addEventListener('click', () => closeModal(DOMElements.contactsModal));
+                DOMElements.addContactBtn.addEventListener('click', addContact);
+                DOMElements.contactsList.addEventListener('click', handleContactAction);
+                DOMElements.scheduleSmsBtn.addEventListener('click', () => showAlert(SMS_UNAVAILABLE_NOTICE, 'Unavailable'));
+                DOMElements.closeScheduleModalBtn.addEventListener('click', () => closeModal(DOMElements.scheduleModal));
+                DOMElements.scheduledList.addEventListener('click', handleScheduledMessageAction);
+
+                DOMElements.themeToggle.addEventListener('click', () => {
+                    sounds.click.triggerAttackRelease("C5", "8n");
+                    applyTheme(AppState.theme === 'light' ? 'dark' : 'light');
+                });
+
+                DOMElements.customAlertOkBtn.addEventListener('click', () => closeModal(DOMElements.customAlertModal));
+            }
+
+            function init() {
+                loadAppState();
+                applyTheme(AppState.theme);
+                if (!AppState.termsAgreed) {
+                    openModal(DOMElements.welcomeModal);
+                } else {
+                    DOMElements.mainContainer.classList.remove('hidden');
+                    updateCooldownUI();
+                }
+                setupEventListeners();
+                lucide.createIcons();
+                DOMElements.messageInput.maxLength = API_CHAR_LIMITS[AppState.selectedApiIndex];
+                updateMessageCharCount();
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
+
