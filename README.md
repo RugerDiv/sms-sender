@@ -4,15 +4,35 @@ A static interface for exploring SMS form state, contacts, message history, and 
 
 The interface explains that SMS delivery is unavailable in this static version. Actual delivery would require a separately configured, authenticated backend and a compliant SMS provider. Never put provider credentials in browser code or ask users to paste them into the page.
 
-## Run locally
+![Quick start: clone or download the project, run a local server, open it in a browser, and pull updates](docs/images/quick-start.svg)
 
-From the repository root, start Python's built-in static server:
+## Clone, run, and update
+
+This is a static browser demo: no package installation or build step is required. Install Git and Python 3 to clone and serve it locally.
+
+On Windows, open PowerShell or the VS Code integrated terminal:
 
 ```powershell
+git clone https://github.com/RugerDiv/sms-sender.git
+cd sms-sender
+py -m http.server 8000
+```
+
+Open <http://localhost:8000> in a modern browser. In VS Code, use **File > Open Folder** to open `sms-sender`, then **Terminal > New Terminal** to run the command. If `py` is not recognized, use `python -m http.server 8000`. Stop the server with `Ctrl+C`.
+
+On Android with Termux, run:
+
+```sh
+pkg update
+pkg install git python
+git clone https://github.com/RugerDiv/sms-sender.git
+cd sms-sender
 python -m http.server 8000
 ```
 
-Open <http://localhost:8000> in a modern browser. Stop the server with `Ctrl+C`.
+Open <http://127.0.0.1:8000> in the phone's browser. Stop the server with `Ctrl+C`.
+
+To update a clone, run `git pull origin main` from inside `sms-sender`. A ZIP download is not a Git clone; download and extract the latest ZIP to update it.
 
 ## Data and dependencies
 
